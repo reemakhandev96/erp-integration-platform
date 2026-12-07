@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ERP Integration Bridge — Step-by-Step Portal</title>
+    <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+    <div class="page-wrap">
+        <!-- Simple Top Header -->
+        <header class="header">
+            <div class="header-left">
+                <div class="logo-mark" aria-hidden="true">EB</div>
+                <div>
+                    <h1>ERP Integration Bridge</h1>
+                    <p class="subtitle">Simple 4-step workflow to stage, validate, fix, and send invoices to Business Central</p>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="status-pill" id="dbStatusPill">
+                    <span class="dot"></span>
+                    <span id="dbStatusText">Connecting to database...</span>
+                </div>
+                <button class="btn btn-outline" id="btnOpenAccounts" type="button">G/L Accounts</button>
+                <button class="btn btn-outline" id="btnOpenSettings" type="button">Settings</button>
+            </div>
+        </header>
+
+        <!-- Big, Clear 4-Step Progress Navigation -->
+        <nav class="stepper" aria-label="Workflow Steps">
+            <button class="step-btn active" data-step="1" type="button">
+                <span class="step-num">1</span>
+                <span class="step-info">
+                    <span class="step-title">Add Invoices</span>
+                    <span class="step-meta"><strong id="countPending">0</strong> pending</span>
+                </span>
+            </button>
+            <div class="step-arrow" aria-hidden="true">&rarr;</div>
+
+            <button class="step-btn" data-step="2" type="button">
+                <span class="step-num">2</span>
+                <span class="step-info">
+                    <span class="step-title">Validate &amp; Fix</span>
+                    <span class="step-meta"><strong id="countError">0</strong> need attention</span>
+                </span>
+            </button>
+            <div class="step-arrow" aria-hidden="true">&rarr;</div>
+
+            <button class="step-btn" data-step="3" type="button">
+                <span class="step-num">3</span>
+                <span class="step-info">
+                    <span class="step-title">Send to ERP</span>
+                    <span class="step-meta"><strong id="countValidated">0</strong> ready to send</span>
+                </span>
+            </button>
+            <div class="step-arrow" aria-hidden="true">&rarr;</div>
+
+            <button class="step-btn" data-step="4" type="button">
+                <span class="step-num">4</span>
+                <span class="step-info">
+                    <span class="step-title">History &amp; Receipts</span>
+                    <span class="step-meta"><strong id="countSynced">0</strong> completed</span>
+                </span>
+            </button>
+        </nav>
+
+        <!-- Helpful Next-Step Guide Banner -->
+        <div class="guide-banner" id="guideBanner">
+            <span id="guideText">Follow Steps 1 to 4 above to process invoices.</span>
+            <button class="btn btn-primary btn-sm hidden" id="btnGuideNext" type="button">Next Step &rarr;</button>
+        </div>
+
+        <!-- ==================== STEP 1: ADD INVOICES ==================== -->
+        <section class="step-panel active" id="step-1">
+            <div class="step-intro">
+                <div>
+                    <h2>Step 1: Add a New Invoice</h2>
+                    <p>Enter an invoice from your POS/source system below, or upload a CSV/JSON file. New invoices start in <strong>Pending</strong> status.</p>
+                </div>
+                <button class="btn btn-outline" id="btnToggleBulk" type="button">Upload CSV / JSON File</button>
+            </div>
+
+            <!-- Optional Collapsible Bulk Import -->
+            <div class="card hidden mb-20" id="bulkImportCard">
+                <div class="card-head">
+                    <h3>Bulk Upload (CSV or JSON)</h3>
+                    <div class="row-gap">
+                        <button class="btn btn-outline btn-sm" id="btnDownloadCsvTemplate" type="button">Download CSV Template</button>
+                        <button class="btn-link" id="btnCloseBulk" type="button">Hide</button>
+                    </div>
+                </div>
+                <p class="help-text">Choose or paste any <code>.csv</code> or <code>.json</code> file. Columns are read dynamically from your uploaded file.</p>
+                <div id="importFeedback" class="alert-error hidden"></div>
+                <form id="importForm" class="stack-gap">
+                    <div class="row-gap">
+                        <select id="importFormat" class="input input-sm">
+                            <option value="csv">CSV Format</option>
+                            <option value="json">JSON Format</option>
+                        </select>
+                        <input type="file" id="importFileInput" accept=".csv,.json,.txt" class="input input-sm" />
+                        <button class="btn btn-danger-outline btn-sm hidden" id="btnClearCsvFile" type="button">Delete / Clear CSV</button>
+                        <span id="importFileHint" class="help-text" style="margin:0;"></span>
+                    </div>
+                    <textarea id="importTextArea" class="textarea" rows="5" placeholder="Paste CSV or JSON rows here..." required></textarea>
+
+                    <!-- Dynamic CSV Column Mapper (auto-populated from uploaded CSV) -->
+                    <div id="csvMapperBox" class="mapper-box hidden">
+                        <div class="row-between mb-8">
+                            <strong>Detected CSV Columns &mdash; Map Fields Dynamically</strong>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="chkCsvHasHeader" checked />
+                                <span>First row is a header row</span>
+                            </label>
+                        </div>
+                        <div id="csvMapperGrid" class="grid-4"></div>
+                    </div>
+
+                    <div class="row-between">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="chkValidateAfterImport" />
+                            <span>Automatically run Step 2 Validation after upload</span>
+                        </label>
+                        <button class="btn btn-primary" type="submit">Upload &amp; Save Invoices</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="two-col">
+                <!-- Left: Clean Blank Invoice Entry Form -->
+                <div class="card">
+                    <h3>New Invoice Details</h3>
+                    <form id="ingestForm" class="stack-gap">
+                        <div class="grid-2">
+                            <label class="field">
+                                <span>Invoice / Doc No *</span>
+                                <input type="text" id="newDocNo" class="input" placeholder="e.g. POS-1004" required />
+                            </label>
+                            <label class="field">
+                                <span>Customer No *</span>
+                                <input type="text" id="newCustNo" class="input" list="customersList" placeholder="e.g. CUST-04" required />
+                            </label>
+                            <label class="field">
+                                <span>Posting Date *</span>
+                                <input type="date" id="newPostDate" class="input" required />
+                            </label>
+                            <label class="field">
+                                <span>Header Total Amount *</span>
+                                <input type="number" step="0.01" id="newTotalAmt" class="input" placeholder="0.00" required />
+                            </label>
+                        </div>
+
+                        <div class="row-between mt-8">
+                            <strong>Invoice Lines</strong>
+                            <div class="row-gap">
+                                <button class="btn-link" id="btnNewMatchTotal" type="button">Set Header Total = Sum of Lines</button>
+                                <button class="btn-link" id="btnAddNewLine" type="button">+ Add Another Line</button>
+                            </div>
+                        </div>
+
+                        <div id="newLinesList" class="lines-stack"></div>
+
+                        <div class="row-between pt-8 border-top">
+                            <span class="help-text">Sum of lines: <strong id="newLinesSum">0.00</strong></span>
+                            <button class="btn btn-primary" type="submit">Save Invoice to Queue</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Right: Current Queue Preview -->
+                <div class="card">
+                    <div class="card-head">
+                        <h3>Current Invoices in Database (<span id="step1Total">0</span>)</h3>
+                        <div class="row-gap">
+                            <button class="btn btn-danger-outline btn-sm hidden" id="btnDeleteAllInvoices" type="button">Delete All</button>
+                            <button class="btn btn-primary btn-sm" id="btnGoStep2From1" type="button">Go to Step 2: Validate &rarr;</button>
+                        </div>
+                    </div>
+                    <p class="help-text">These are the live rows currently stored in your SQL Server database.</p>
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Doc No</th>
+                                    <th>Customer</th>
+                                    <th class="num">Total</th>
+                                    <th>Status</th>
+                                    <th class="num">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="step1TableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== STEP 2: VALIDATE & FIX ERRORS ==================== -->
+        <section class="step-panel" id="step-2">
+            <div class="step-intro">
+                <div>
+                    <h2>Step 2: Validate &amp; Fix Errors</h2>
+                    <p>Click <strong>Run Validation Check</strong> to verify every Pending/Error invoice. It checks that G/L Accounts exist in <code>Master_Accounts</code> and that line totals match the header total.</p>
+                </div>
+                <button class="btn btn-primary btn-lg" id="btnValidate" type="button">Run Validation Check Now</button>
+            </div>
+
+            <!-- Errors Section (Plain-English Fix Cards) -->
+            <div id="errorCardsSection" class="mb-20">
+                <h3 class="section-heading">Invoices Needing Attention (<span id="errorSectionCount">0</span>)</h3>
+                <div id="errorCardsList" class="cards-stack"></div>
+            </div>
+
+            <!-- All Staging Invoices Status Table -->
+            <div class="card">
+                <div class="card-head">
+                    <h3>All Invoices &amp; Validation Results</h3>
+                    <input type="search" id="searchInput" class="input input-sm" placeholder="Search by doc or customer..." />
+                </div>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Doc No</th>
+                                <th>Customer</th>
+                                <th>Date</th>
+                                <th class="num">Header Total</th>
+                                <th class="num">Lines + Tax Sum</th>
+                                <th>Status</th>
+                                <th>Validation Details</th>
+                                <th class="num">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="step2TableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== STEP 3: SEND TO BUSINESS CENTRAL ==================== -->
+        <section class="step-panel" id="step-3">
+            <div class="step-intro">
+                <div>
+                    <h2>Step 3: Send Validated Invoices to Business Central</h2>
+                    <p>Only invoices that passed Step 2 (<strong>Validated</strong>) appear here. Review the generated JSON payload and send them to your configured ERP endpoint (<strong id="step3TargetLabel">--</strong>).</p>
+                </div>
+                <button class="btn btn-success btn-lg" id="btnSyncAll" type="button">Send All Ready Invoices</button>
+            </div>
+
+            <div class="two-col">
+                <div class="card">
+                    <h3>Ready to Send (<span id="readyListCount">0</span>)</h3>
+                    <div id="readyInvoicesList" class="cards-stack"></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-head">
+                        <h3 id="step3PreviewTitle">Business Central JSON Preview</h3>
+                        <button class="btn-link" id="btnCopyStep3Json" type="button">Copy JSON</button>
+                    </div>
+                    <p class="help-text">Click any ready invoice on the left to inspect the exact JSON that will be POSTed to Business Central.</p>
+                    <pre class="json-viewer" id="step3JsonPreview">Select a validated invoice on the left to preview its JSON payload.</pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== STEP 4: HISTORY & AUDIT LOG ==================== -->
+        <section class="step-panel" id="step-4">
+            <div class="step-intro">
+                <div>
+                    <h2>Step 4: Completed History &amp; Audit Receipts</h2>
+                    <p>Every invoice sent to Business Central is saved in <code>Integration_AuditLog</code> with the exact JSON payload and HTTP status code.</p>
+                </div>
+            </div>
+
+            <div class="two-col">
+                <div class="card">
+                    <h3>Audit Log Receipts (<span id="auditCountLabel">0</span>)</h3>
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Log #</th>
+                                    <th>Doc No</th>
+                                    <th>Sent At</th>
+                                    <th>HTTP Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="auditTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-head">
+                        <h3 id="auditViewerTitle">Saved JSON Receipt</h3>
+                        <button class="btn-link" id="btnCopyAuditJson" type="button">Copy JSON</button>
+                    </div>
+                    <pre class="json-viewer" id="auditJsonViewer">Click any row on the left to view the exact JSON payload sent to Business Central.</pre>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- ==================== MODAL: EDIT ANY INVOICE ==================== -->
+    <div class="modal-backdrop hidden" id="editModal" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <div class="modal-head">
+                <div>
+                    <h3>Edit Invoice <span id="editDocTitle"></span></h3>
+                    <p class="help-text">Update header or line values, then save and re-run validation.</p>
+                </div>
+                <button class="btn-close" id="btnCloseEdit" type="button">&times;</button>
+            </div>
+            <div id="editErrorBanner" class="alert-error hidden"></div>
+            <div class="grid-3 mb-12">
+                <label class="field">
+                    <span>Customer No</span>
+                    <input type="text" id="editCustomerNo" class="input" list="customersList" />
+                </label>
+                <label class="field">
+                    <span>Posting Date</span>
+                    <input type="date" id="editPostingDate" class="input" />
+                </label>
+                <label class="field">
+                    <span>Header Total</span>
+                    <input type="number" step="0.01" id="editHeaderTotal" class="input" />
+                </label>
+            </div>
+            <div class="row-between mb-8">
+                <strong>Lines (Sum: <span id="editLinesSum">0.00</span> · <span id="editBalanceTag">--</span>)</strong>
+                <div class="row-gap">
+                    <button class="btn-link" id="btnEditMatchTotal" type="button">Match Header = Sum</button>
+                    <button class="btn-link" id="btnEditAddLine" type="button">+ Add Line</button>
+                </div>
+            </div>
+            <div id="editLinesContainer" class="lines-stack mb-16"></div>
+            <div class="row-between pt-8 border-top">
+                <button class="btn btn-danger-outline" id="btnEditDelete" type="button">Delete Invoice</button>
+                <div class="row-gap">
+                    <button class="btn btn-outline" id="btnEditSavePending" type="button">Save Only</button>
+                    <button class="btn btn-primary" id="btnEditSaveValidate" type="button">Save &amp; Re-Validate</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: G/L ACCOUNTS ==================== -->
+    <div class="modal-backdrop hidden" id="accountsModal" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <div class="modal-head">
+                <div>
+                    <h3>Chart of Accounts (<code>Master_Accounts</code>)</h3>
+                    <p class="help-text">Validation checks invoice lines against these valid G/L accounts.</p>
+                </div>
+                <button class="btn-close" id="btnCloseAccounts" type="button">&times;</button>
+            </div>
+            <div class="table-wrap mb-16">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Account No</th>
+                            <th>Account Name</th>
+                            <th>Type</th>
+                            <th class="num">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="accountsTableBody"></tbody>
+                </table>
+            </div>
+            <form id="addAccountForm" class="stack-gap pt-8 border-top">
+                <strong>Add a New Valid G/L Account</strong>
+                <div class="grid-3">
+                    <input type="text" id="newAccNo" class="input" placeholder="Account No" required />
+                    <input type="text" id="newAccName" class="input" placeholder="Account Name" required />
+                    <input type="text" id="newAccType" class="input" list="accountTypesList" placeholder="Type (e.g. Revenue)" required />
+                </div>
+                <div class="row-end">
+                    <button class="btn btn-primary btn-sm" type="submit">+ Add Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: SETTINGS & CONNECTION ==================== -->
+    <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true">
+        <div class="modal-card modal-lg">
+            <div class="modal-head">
+                <div>
+                    <h3>System Settings &amp; Connections</h3>
+                    <p class="help-text">Configure your SQL Server database, target ERP endpoint, and JSON field mappings dynamically.</p>
+                </div>
+                <button class="btn-close" id="btnCloseSettings" type="button">&times;</button>
+            </div>
+            <form id="settingsForm" class="stack-gap">
+                <div class="grid-2">
+                    <label class="field">
+                        <span>SQL Server Instance</span>
+                        <input type="text" id="cfgSqlServer" class="input" required />
+                    </label>
+                    <label class="field">
+                        <span>Database Name</span>
+                        <div class="row-gap">
+                            <input type="text" id="cfgDatabase" class="input" list="sqlDatabasesList" required />
+                            <button class="btn btn-outline btn-sm" id="btnDiscoverDbs" type="button">Scan</button>
+                        </div>
+                    </label>
+                </div>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="cfgIntegratedSec" />
+                    <span>Use Windows Integrated Security</span>
+                </label>
+                <div class="grid-2 hidden" id="sqlCredsRow">
+                    <label class="field">
+                        <span>SQL Username</span>
+                        <input type="text" id="cfgSqlUser" class="input" />
+                    </label>
+                    <label class="field">
+                        <span>SQL Password</span>
+                        <input type="password" id="cfgSqlPass" class="input" placeholder="Blank keeps current" />
+                    </label>
+                </div>
+
+                <div class="grid-3">
+                    <label class="field">
+                        <span>Validation Stored Proc</span>
+                        <input type="text" id="cfgValProc" class="input" list="storedProcsList" required />
+                    </label>
+                    <label class="field">
+                        <span>Target ERP Mode</span>
+                        <select id="cfgBcMode" class="input">
+                            <option value="MockLocal">Built-in Mock BC API</option>
+                            <option value="CustomUrl">Custom Business Central URL</option>
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>Default Line Type</span>
+                        <input type="text" id="cfgLineType" class="input" required />
+                    </label>
+                </div>
+
+                <div id="mockBcConfigRow" class="grid-2">
+                    <label class="field">
+                        <span>Simulated ERP HTTP Status</span>
+                        <input type="number" min="100" max="599" id="cfgMockStatus" class="input" required />
+                    </label>
+                    <label class="field">
+                        <span>Auto-Refresh Interval (ms)</span>
+                        <input type="number" min="1000" step="500" id="cfgPollMs" class="input" required />
+                    </label>
+                </div>
+
+                <div id="customBcRow" class="grid-2 hidden">
+                    <label class="field">
+                        <span>Custom Business Central URL</span>
+                        <input type="url" id="cfgBcUrl" class="input" />
+                    </label>
+                    <label class="field">
+                        <span>Bearer Token (Optional)</span>
+                        <input type="password" id="cfgBcToken" class="input" placeholder="Blank keeps current" />
+                    </label>
+                </div>
+
+                <div class="grid-3">
+                    <label class="field">
+                        <span>Currency Code (Optional)</span>
+                        <input type="text" id="cfgCurrency" class="input" maxlength="10" />
+                    </label>
+                    <label class="field">
+                        <span>Line Sequence Step</span>
+                        <input type="number" min="1" id="cfgSeqStep" class="input" required />
+                    </label>
+                    <label class="checkbox-label align-end">
+                        <input type="checkbox" id="cfgIncludeDocDate" />
+                        <span>Include documentDate</span>
+                    </label>
+                </div>
+
+                <details class="details-box">
+                    <summary>Advanced: JSON Field Name Mapping</summary>
+                    <div id="fieldMapContainer" class="field-map-grid mt-8"></div>
+                </details>
+
+                <div class="row-between pt-8 border-top">
+                    <button class="btn btn-outline" id="btnTestConn" type="button">Test SQL Connection</button>
+                    <div class="row-gap">
+                        <button class="btn btn-outline" id="btnCloseSettingsFooter" type="button">Cancel</button>
+                        <button class="btn btn-primary" type="submit">Save &amp; Apply Settings</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Datalists -->
+    <datalist id="glAccountsList"></datalist>
+    <datalist id="customersList"></datalist>
+    <datalist id="accountTypesList"></datalist>
+    <datalist id="storedProcsList"></datalist>
+    <datalist id="sqlDatabasesList"></datalist>
+
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <script src="/app.js"></script>
+</body>
+</html>

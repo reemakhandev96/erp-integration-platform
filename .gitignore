@@ -1,0 +1,20 @@
+# .NET build outputs
+bin/
+obj/
+out/
+publish/
+
+# Visual Studio / IDE files
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Local runtime-generated settings (may contain environment-specific DB/API credentials)
+ErpIntegrationBridge.Web/bridge-settings.json
+
+# Logs and OS files
+*.log
+Thumbs.db
+.DS_Store
