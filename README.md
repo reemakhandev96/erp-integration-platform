@@ -30,7 +30,6 @@ Or double-click `Start-UI.bat`, then open **`http://localhost:5055`**.
 ```powershell
 dotnet run --project ErpIntegrationBridge.vbproj
 ```
-
 ## Configuration
 
 Default SQL connection string and runtime defaults are in `ErpIntegrationBridge.Web/appsettings.json` (`ConnectionStrings:DefaultConnection` and `BridgeDefaults`) and can be modified dynamically at runtime via the **Settings** modal in the Web UI.
