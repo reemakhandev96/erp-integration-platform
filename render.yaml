@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: erp-integration-bridge
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: ConnectionStrings__DefaultConnection
+        sync: false

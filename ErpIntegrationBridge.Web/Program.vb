@@ -24,7 +24,12 @@ Module Program
         app.MapControllers()
 
         If app.Urls.Count = 0 AndAlso String.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")) Then
-            app.Urls.Add("http://localhost:5055")
+            Dim portEnv = Environment.GetEnvironmentVariable("PORT")
+            If Not String.IsNullOrWhiteSpace(portEnv) Then
+                app.Urls.Add($"http://0.0.0.0:{portEnv.Trim()}")
+            Else
+                app.Urls.Add("http://localhost:5055")
+            End If
         End If
 
         app.Run()

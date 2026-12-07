@@ -11,25 +11,32 @@ A dynamic **.NET 8 (VB.NET)** middleware portal and console application bridging
   2. **Validate & Fix** — Executes `dbo.sp_ValidateStagingBatch` and surfaces inline error-repair cards
   3. **Send to ERP** — Live Business Central JSON preview and `HttpClient` outbound `POST` (built-in mock BC receiver or custom REST endpoint)
   4. **History & Receipts** — Inspects `Integration_AuditLog` entries and HTTP status receipts
+- `sql/schema.sql` — Idempotent SQL Server / Azure SQL schema and `dbo.sp_ValidateStagingBatch`
+- `Dockerfile` & `render.yaml` — Container deployment files for Render, Railway, or Azure
 
-## Prerequisites
+## Running Locally
 
+### Prerequisites
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- SQL Server / SQL Server Express with database `ERP_Integration_Bridge` (`Master_Accounts`, `Staging_Invoices`, `Staging_InvoiceLines`, `Integration_AuditLog`, `dbo.sp_ValidateStagingBatch`)
+- SQL Server / SQL Server Express (`sql/schema.sql`)
 
-## Running the Web Portal
-
+### Web Portal
 ```powershell
 dotnet run --project ErpIntegrationBridge.Web
 ```
-
 Or double-click `Start-UI.bat`, then open **`http://localhost:5055`**.
 
-## Running the Console App
-
+### Console App
 ```powershell
 dotnet run --project ErpIntegrationBridge.vbproj
 ```
-## Configuration
 
-Default SQL connection string and runtime defaults are in `ErpIntegrationBridge.Web/appsettings.json` (`ConnectionStrings:DefaultConnection` and `BridgeDefaults`) and can be modified dynamically at runtime via the **Settings** modal in the Web UI.
+## Deploying Publicly to the Cloud (Render / Railway / Azure)
+
+Because GitHub Pages only hosts static HTML/JS and cannot run `.NET 8` or SQL Server, deploy this repository to a cloud host with a cloud SQL Server database:
+
+1. **Create a Cloud SQL Server Database** (e.g., **Azure SQL Database** free tier or a hosted SQL Server instance) and run `sql/schema.sql` on it.
+2. **Connect Your GitHub Repo** (`https://github.com/reemakhandev96/erp-integration-platform.git`) to **Render** (uses `render.yaml` + `Dockerfile`), **Railway**, or **Azure App Service (.NET 8)**.
+3. **Set Environment Variable** in your cloud service:
+   - `ConnectionStrings__DefaultConnection` = your cloud SQL Server connection string (e.g. `Server=tcp:<server>.database.windows.net,1433;Database=ERP_Integration_Bridge;User ID=<user>;Password=<password>;Encrypt=True;TrustServerCertificate=False;`)
+4. Deploy — your cloud provider will build `Dockerfile` and give you a public `https://...` URL.
