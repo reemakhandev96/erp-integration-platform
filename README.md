@@ -2,6 +2,8 @@
 
 A dynamic **.NET 8 (VB.NET)** middleware portal and console application bridging POS / source invoice batches through SQL Server staging and validation (`sp_ValidateStagingBatch`) into **Dynamics 365 Business Central** JSON payloads and `Integration_AuditLog`.
 
+> For a full explanation of every file, technology used, SQL schema, REST endpoints, and interview walkthrough, see **[README_DETAILED.md](README_DETAILED.md)**.
+
 ## Solution Structure
 
 - `ErpIntegrationBridge.sln` — Visual Studio / .NET 8 solution
