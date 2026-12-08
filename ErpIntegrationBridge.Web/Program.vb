@@ -23,7 +23,7 @@ Module Program
         app.UseStaticFiles()
         app.MapControllers()
 
-        If app.Urls.Count = 0 AndAlso String.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")) Then
+        If Not app.Urls.IsReadOnly AndAlso app.Urls.Count = 0 AndAlso String.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")) Then
             Dim portEnv = Environment.GetEnvironmentVariable("PORT")
             If Not String.IsNullOrWhiteSpace(portEnv) Then
                 app.Urls.Add($"http://0.0.0.0:{portEnv.Trim()}")
